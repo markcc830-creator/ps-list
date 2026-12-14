@@ -96,6 +96,28 @@ const resolveExecutablePath = (operatingSystemPlatform, processId, commandLine) 
 	return extractExecutablePath(commandLine);
 };
 
+// Derive the arguments portion of a command line, without the executable
+const extractArguments = (commandLine, executablePath) => {
+	if (!commandLine) {
+		return '';
+	}
+
+	// Quoted executable: "/path with spaces/executable" --flag
+	if (commandLine.startsWith('"')) {
+		const quotedPathMatch = commandLine.match(/^"[^"]+"\s*(.*)$/s);
+		return quotedPathMatch ? quotedPathMatch[1].trim() : '';
+	}
+
+	// Resolved executable path, which may itself contain spaces
+	if (executablePath && commandLine.startsWith(executablePath)) {
+		return commandLine.slice(executablePath.length).trim();
+	}
+
+	// Otherwise the first whitespace-separated token is the executable
+	const spaceIndex = commandLine.indexOf(' ');
+	return spaceIndex === -1 ? '' : commandLine.slice(spaceIndex + 1).trim();
+};
+
 // Parse and validate numeric field with fallback
 const parseNumericField = (fieldValue, parserFunction = Number.parseInt, defaultValue = 0) => {
 	if (!fieldValue) {
@@ -139,6 +161,7 @@ const parseProcessFields = ({processId, parentProcessId, userId, cpuUsage, memor
 		memory: parsedMemoryUsagePercentage,
 		name: derivedProcessName,
 		path: resolvedExecutablePath,
+		args: extractArguments(command, resolvedExecutablePath),
 		startTime: makeStartTime(startTimeString),
 		cmd: command || '',
 	};
